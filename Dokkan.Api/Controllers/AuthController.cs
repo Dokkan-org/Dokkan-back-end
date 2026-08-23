@@ -47,7 +47,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     {
         var result = await _authService.RegisterAsync(request, cancellationToken);
 
-        return result.IsSuccess ? Ok()
+        return result.IsSuccess ? NoContent()
             : result.ToProblem();
     }
 

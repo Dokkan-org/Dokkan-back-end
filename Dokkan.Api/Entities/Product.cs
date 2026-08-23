@@ -11,4 +11,5 @@ public class Product
     public  decimal BasePrice { get; set; }
     public Brand Brand { get; set; } = default!;
     public Category Category { get; set; } = default!;
+    public ICollection<Variant> Variants { get; set; }= default!;
 }

@@ -307,7 +307,7 @@ public class AuthService(
             new Dictionary<string, string>
             {
                 {
-                    "{{ResetUrl}}",$"{origin}/auth/forgetpassword?email={user.Email}&code={code}"
+                    "{{ResetUrl}}",$"{origin}/auth/forget-password?email={user.Email}&code={code}"
                 },
                 {
                     "{{Name}}",$"{user.FirstName} {user.LastName}"

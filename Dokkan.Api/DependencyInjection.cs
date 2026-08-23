@@ -1,4 +1,4 @@
-﻿using Dokkan.Api.Authentication;
+using Dokkan.Api.Authentication;
 using Dokkan.Api.Entities;
 using Dokkan.Api.Errors;
 using Dokkan.Api.Persistence;
@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IBrandService, BrandService>();
         services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IVariantService, VariantService>();
 
 
         var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>();
