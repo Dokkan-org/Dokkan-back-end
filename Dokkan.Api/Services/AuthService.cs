@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.WebUtilities;
 using System.Security.Cryptography;
 using System.Text;
+using Dokkan.Api.Abstractions.Consts;
 
 namespace Dokkan.Api.Services;
 
@@ -36,7 +37,6 @@ public class AuthService(
 
     public async Task<Result<AuthResponse>> GetTokenAsync(string email, string password, CancellationToken cancellationToken = default)
     {
-        //check user
         var user = await _userManager.FindByEmailAsync(email);
 
         if (user is null)
@@ -45,15 +45,14 @@ public class AuthService(
         if (user.IsDisabled)
             return Result.Failure<AuthResponse>(UserErrors.DisabledUser);
 
-
-        //check password
         var result = await _signInManager.PasswordSignInAsync(user, password, false, true);
 
         if (result.Succeeded)
         {
+            var roles = await _userManager.GetRolesAsync(user);
+            var permissions = await GetUserPermissionsByRoleAsync(roles);
 
-            //generate jwt token
-            var (token, expiresIn) = _jwtProvider.GenerateToken(user);
+            var (token, expiresIn) = _jwtProvider.GenerateToken(user, roles, permissions);
 
             var refreshToken = GenerateRefreshToken();
             var refreshTokenExpiration = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays);
@@ -68,7 +67,6 @@ public class AuthService(
 
             var response = new AuthResponse(user.Id, user.Email, user.FirstName, user.LastName, token, expiresIn, refreshToken, refreshTokenExpiration);
 
-            //return authresponse
             return Result.Success(response);
 
         }
@@ -106,9 +104,10 @@ public class AuthService(
 
         userRefreshToken.RevokesOn = DateTime.UtcNow;
 
-       
+        var roles = await _userManager.GetRolesAsync(user);
+        var permissions = await GetUserPermissionsByRoleAsync(roles);
 
-        var (newToken, expiresIn) = _jwtProvider.GenerateToken(user);
+        var (newToken, expiresIn) = _jwtProvider.GenerateToken(user, roles, permissions);
 
         var newRefreshToken = GenerateRefreshToken();
         var refreshTokenExpiration = DateTime.UtcNow.AddDays(_refreshTokenExpiryDays);
@@ -157,11 +156,11 @@ public class AuthService(
 
         if (result.Succeeded)
         {
+            await _userManager.AddToRoleAsync(user, Roles.Member);
+
             var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-
-            _logger.LogInformation("Conformation code {code}", code);
 
             await SendConfirmationEmail(user, code);
 
@@ -213,13 +212,11 @@ public class AuthService(
             return Result.Success();
 
         if (user.EmailConfirmed)
-            return Result.Failure(UserErrors.EmailDuplicatedConfirmed);
+            return Result.Success();
 
         var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 
         code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-
-        _logger.LogInformation("Conformation code {code}", code);
 
         await SendConfirmationEmail(user, code);
 
@@ -239,8 +236,6 @@ public class AuthService(
         var code = await _userManager.GeneratePasswordResetTokenAsync(user);
 
         code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-
-        _logger.LogInformation("Conformation code {code}", code);
 
         await SendResetPasswordEmail(user, code);
 
@@ -280,6 +275,20 @@ public class AuthService(
     private static string GenerateRefreshToken()
     {
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+    }
+
+    private async Task<List<string>> GetUserPermissionsByRoleAsync(IList<string> roles)
+    {
+        var rolePermissions = Permissions.GetPermissionsByRole();
+        var permissions = new List<string>();
+
+        foreach (var role in roles)
+        {
+            if (rolePermissions.TryGetValue(role, out var rolePerms))
+                permissions.AddRange(rolePerms);
+        }
+
+        return permissions.Distinct().ToList();
     }
 
     private async Task SendConfirmationEmail(ApplicationUser user, string code)

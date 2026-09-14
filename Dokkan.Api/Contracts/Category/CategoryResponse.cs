@@ -1,7 +1,8 @@
-﻿namespace Dokkan.Api.Contracts.Category;
+namespace Dokkan.Api.Contracts.Category;
 
-public sealed record CategoryResponse
-    (int Id,
+public sealed record CategoryResponse(
+    int Id,
     string Name,
     string Description,
-    bool IsActive);
+    bool IsActive,
+    DateTime CreatedOn);

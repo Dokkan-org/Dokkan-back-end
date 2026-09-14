@@ -1,4 +1,4 @@
-﻿using Dokkan.Api.Entities;
+using Dokkan.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,5 +11,18 @@ public class VariantConfig : IEntityTypeConfiguration<Variant>
         builder.HasIndex(x => new { x.ProductId, x.Color, x.Size }).IsUnique();
 
         builder.HasIndex(x => x.SKU).IsUnique();
+
+        builder.Property(x => x.OverridePrice)
+            .HasPrecision(18, 2);
+
+        builder.HasOne(x => x.CreatedBy)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedById)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.UpdatedBy)
+            .WithMany()
+            .HasForeignKey(x => x.UpdatedById)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

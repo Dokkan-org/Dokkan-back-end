@@ -4,6 +4,7 @@ namespace Dokkan.Api.Abstractions;
 public class PaginatedList<T>(List<T> items, int count, int pageSize, int pageNumber)
 {
     public List<T> Items { get; private set; } = items;
+    public int Count { get; private set; } = count;
     public int PageNumber { get; private set; } = pageNumber;
     public int TotalPages { get; private set; } = (int)Math.Ceiling(count / (double)pageSize);
     public bool HasPreviousPage => PageNumber > 1;

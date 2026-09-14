@@ -1,7 +1,8 @@
-﻿namespace Dokkan.Api.Contracts.Brand;
+namespace Dokkan.Api.Contracts.Brand;
 
-public sealed record BrandResponse
-    (int Id,
+public sealed record BrandResponse(
+    int Id,
     string Name,
     string Description,
-    bool IsActive);
+    bool IsActive,
+    DateTime CreatedOn);

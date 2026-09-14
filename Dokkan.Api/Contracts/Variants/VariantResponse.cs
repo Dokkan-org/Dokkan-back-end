@@ -8,5 +8,5 @@ public record VariantResponse(
     string? Size,
     decimal Price,
     decimal? OverridePrice,
-    bool IsActive
-);
+    bool IsActive);
+

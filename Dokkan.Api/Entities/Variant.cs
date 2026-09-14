@@ -1,6 +1,6 @@
 namespace Dokkan.Api.Entities;
 
-public class Variant
+public class Variant : AuditableEntity
 {
     public int Id { get; set; }
     public int ProductId { get; set; }
@@ -10,4 +10,7 @@ public class Variant
     public decimal? OverridePrice { get; set; }
     public bool IsActive { get; set; }
     public Product Product { get; set; } = default!;
+    public ICollection<CartItems> CartItems { get; set; } = [];
+    public ICollection<OrderItem> OrderItems { get; set; } = [];
 }
+

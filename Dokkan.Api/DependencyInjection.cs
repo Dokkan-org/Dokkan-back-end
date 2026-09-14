@@ -1,4 +1,6 @@
+using Dokkan.Api.Abstractions.Consts;
 using Dokkan.Api.Authentication;
+using Dokkan.Api.Authentication.Filters;
 using Dokkan.Api.Entities;
 using Dokkan.Api.Errors;
 using Dokkan.Api.Persistence;
@@ -22,12 +24,11 @@ namespace Dokkan.Api;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddDependencies(this IServiceCollection services,IConfiguration configuration)
+    public static IServiceCollection AddDependencies(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddControllers();
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
-
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailSender, EmailService>();
@@ -35,14 +36,19 @@ public static class DependencyInjection
         services.AddScoped<IBrandService, BrandService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<IVariantService, VariantService>();
-
+        services.AddScoped<ICartService, CartService>();
+        services.AddScoped<IWishlistService, WishlistService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<ICouponService, CouponService>();
+        services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
 
         var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>();
 
         services.AddCors(options =>
         options.AddDefaultPolicy(builder =>
         builder
-        .WithOrigins(allowedOrigins!)//TODO: Allow Specific Origins
+        .WithOrigins(allowedOrigins!)
         .AllowAnyMethod()
         .AllowAnyHeader())
         );
@@ -51,20 +57,20 @@ public static class DependencyInjection
         services.AddMapsterConfig();
         services.AddAuthConfig(configuration);
         services.AddBackgroundJobsConfig(configuration);
+        services.AddRateLimitingConfig();
+        services.AddSwaggerConfig();
         AddDatabaseConfig(services, configuration);
         AddFluentValidationConfig(services);
-
-
 
         return services;
     }
 
-    private static IServiceCollection AddDatabaseConfig(this IServiceCollection services,IConfiguration configuration)
+    private static IServiceCollection AddDatabaseConfig(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection") ??
              throw new InvalidOperationException("Connection string 'DefaultConnection' not found");
 
-        services.AddDbContext<ApplicationDbContext>(options=>
+        services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(connectionString));
 
         return services;
@@ -91,13 +97,10 @@ public static class DependencyInjection
     {
         services.AddSingleton<IJwtProvider, JwtProvider>();
 
-        //services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
-
         services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
-
 
         services.AddOptions<MailSettings>()
             .BindConfiguration(nameof(MailSettings))
@@ -106,7 +109,7 @@ public static class DependencyInjection
 
         var jwtSettings = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>();
 
-        services.AddIdentity<ApplicationUser, IdentityRole>()
+        services.AddIdentity<ApplicationUser, ApplicationRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
 
@@ -131,6 +134,18 @@ public static class DependencyInjection
             };
         });
 
+        services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+
+        services.AddAuthorization(options =>
+        {
+            options.AddPolicy("RequireAdminRole", policy =>
+                policy.RequireRole(Roles.Admin));
+
+            options.AddPolicy("RequireMemberRole", policy =>
+                policy.RequireRole(Roles.Member, Roles.Admin));
+        });
+
         services.Configure<IdentityOptions>(options =>
         {
             options.Password.RequiredLength = 8;
@@ -152,4 +167,11 @@ public static class DependencyInjection
         return services;
     }
 
+    private static IServiceCollection AddSwaggerConfig(this IServiceCollection services)
+    {
+        services.AddEndpointsApiExplorer();
+        services.AddSwaggerGen();
+
+        return services;
+    }
 }

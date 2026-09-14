@@ -1,12 +1,10 @@
-﻿namespace Dokkan.Api.Contracts.Products;
+namespace Dokkan.Api.Contracts.Products;
 
-public record ProductResponse
-(
+public record ProductResponse(
     int Id,
     string Name,
     string Description,
     bool IsActive,
     string Brand,
     string Category,
-    decimal BasePrice
-);
+    decimal BasePrice);
