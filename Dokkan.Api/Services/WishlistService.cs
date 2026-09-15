@@ -14,43 +14,39 @@ public class WishlistService(ApplicationDbContext context) : IWishlistService
 
     public async Task<Result<WishlistResponse>> GetAsync(string userId, CancellationToken cancellationToken = default)
     {
-        var wishlist = await _context.Wishlists
+        var response = await _context.Wishlists
             .AsNoTracking()
-            .Include(w => w.WishlistItems)
-                .ThenInclude(wi => wi.Product)
             .Where(w => w.UserId == userId)
+            .Select(w => new WishlistResponse(
+                w.Id,
+                w.UserId,
+                w.WishlistItems
+                    .Select(wi => new WishlistItemResponse(
+                        wi.Id,
+                        wi.ProductId,
+                        wi.Product.Name,
+                        string.Empty,
+                        wi.Product.BasePrice)) 
+                    .ToList(),
+                w.CreatedOn))
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (wishlist is null)
+        if (response is null)
             return Result.Failure<WishlistResponse>(WishlistErrors.NotFound);
-
-        var response = new WishlistResponse(
-            wishlist.Id,
-            wishlist.UserId,
-            wishlist.WishlistItems
-                .Select(wi => new WishlistItemResponse(
-                    wi.Id,
-                    wi.ProductId,
-                    wi.Product.Name,
-                    string.Empty,
-                    wi.Product.BasePrice,
-                    wishlist.CreatedOn))
-                .ToList(),
-            wishlist.CreatedOn);
 
         return Result.Success(response);
     }
 
     public async Task<Result<WishlistItemResponse>> AddItemAsync(string userId, int productId, CancellationToken cancellationToken = default)
     {
-        var productExists = await _context.Products
-            .AnyAsync(p => p.Id == productId && p.IsActive, cancellationToken);
+        var product = await _context.Products
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == productId && p.IsActive, cancellationToken);
 
-        if (!productExists)
+        if (product is null)
             return Result.Failure<WishlistItemResponse>(WishlistErrors.ProductNotFound);
 
         var wishlist = await _context.Wishlists
-            .Include(w => w.WishlistItems)
             .FirstOrDefaultAsync(w => w.UserId == userId, cancellationToken);
 
         if (wishlist is null)
@@ -60,8 +56,8 @@ public class WishlistService(ApplicationDbContext context) : IWishlistService
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        var alreadyExists = wishlist.WishlistItems
-            .Any(wi => wi.ProductId == productId);
+        var alreadyExists = await _context.WishlistItems
+            .AnyAsync(wi =>wi.WishlistId == wishlist.Id && wi.ProductId == productId,cancellationToken);
 
         if (alreadyExists)
             return Result.Failure<WishlistItemResponse>(WishlistErrors.AlreadyExists);
@@ -75,16 +71,12 @@ public class WishlistService(ApplicationDbContext context) : IWishlistService
         await _context.WishlistItems.AddAsync(wishlistItem, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var product = await _context.Products
-            .FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
-
         var response = new WishlistItemResponse(
             wishlistItem.Id,
             wishlistItem.ProductId,
             product!.Name,
             string.Empty,
-            product.BasePrice,
-            wishlist.CreatedOn);
+            product.BasePrice);
 
         return Result.Success(response);
     }
@@ -92,7 +84,6 @@ public class WishlistService(ApplicationDbContext context) : IWishlistService
     public async Task<Result> RemoveItemAsync(int itemId, string userId, CancellationToken cancellationToken = default)
     {
         var wishlistItem = await _context.WishlistItems
-            .Include(wi => wi.Wishlist)
             .FirstOrDefaultAsync(wi => wi.Id == itemId && wi.Wishlist.UserId == userId, cancellationToken);
 
         if (wishlistItem is null)
@@ -106,15 +97,17 @@ public class WishlistService(ApplicationDbContext context) : IWishlistService
 
     public async Task<Result> ClearAsync(string userId, CancellationToken cancellationToken = default)
     {
-        var wishlist = await _context.Wishlists
-            .Include(w => w.WishlistItems)
-            .FirstOrDefaultAsync(w => w.UserId == userId, cancellationToken);
+        var wishlistId = await _context.Wishlists
+            .Where(w=>w.UserId == userId)
+            .Select(w =>(int?) w.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (wishlist is null)
+        if (wishlistId is null)
             return Result.Success();
 
-        _context.WishlistItems.RemoveRange(wishlist.WishlistItems);
-        await _context.SaveChangesAsync(cancellationToken);
+        await _context.WishlistItems.
+            Where(wi=> wi.WishlistId == wishlistId)
+            .ExecuteDeleteAsync(cancellationToken);
 
         return Result.Success();
     }

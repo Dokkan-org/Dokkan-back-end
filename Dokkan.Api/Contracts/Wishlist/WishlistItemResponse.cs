@@ -5,5 +5,4 @@ public record WishlistItemResponse(
     int ProductId,
     string ProductName,
     string ProductImage,
-    decimal BasePrice,
-    DateTime CreatedOn);
+    decimal BasePrice);
